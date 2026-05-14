@@ -1,0 +1,48 @@
+--label:図形
+--information:図形を縦だけ伸ばしたり、横だけ伸ばしたりと操作しやすく使用できるようにしただけのもの。
+--select@shape:図形の種類=3,背景=1,円=2,四角形=3,三角形=4,五角形=5,六角形=6,星型=7,ハート=8
+--track@size:サイズ,0,4000,100,1
+--track@x:X,0,10000,100,0.001
+--track@y:Y,0,10000,100,0.001
+--check@hollow:中をくり抜く,false
+--track@hs:くりぬきサイズ,0,10000,180,0.001
+--track@hw:くりぬき横,0,10000,100,0.001
+--track@hh:くりぬき縦,0,10000,100,0.001
+--color@col:色,0xffffff
+--check@roll:角を丸くする,false
+
+local shapes_name = {
+    [1] = "背景",
+    [2] = "円",
+    [3] = "四角形",
+    [4] = "三角形",
+    [5] = "五角形",
+    [6] = "六角形",
+    [7] = "星型",
+    [8] = "ハート",
+}
+
+local shape_size = 1000
+local shape_line = 4000
+obj.load("figure",shapes_name[shape],col,shape_size,shape_line,roll)
+
+local w,h = obj.getpixel()
+
+if hollow then
+    obj.setoption("drawtarget", "tempbuffer", w, h) 
+    obj.draw()
+
+    -- 「不透明な図形」を重ねる
+    -- 「不透明な部分」が「削る量」になる
+    obj.setoption("blend", "alpha_sub")
+    obj.load("figure", shapes_name[shape], 0xffffff, shape_size/2)
+    --obj.effect("反転","透明度反転",1) -- ここのコメントアウトを外せば透明箇所を反転
+    obj.effect("リサイズ","拡大率",hs,"X",hw,"Y",hh)
+    obj.draw() -- ここで「図形」の形で切り抜くことになる
+
+    obj.setoption("dst","frm")
+
+    obj.load("tempbuffer")
+end
+
+obj.effect("リサイズ","拡大率",size/10,"X",x,"Y",y)
