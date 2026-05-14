@@ -1,6 +1,7 @@
 --label:図形
 --information:図形を縦だけ伸ばしたり、横だけ伸ばしたりと操作しやすく使用できるようにしただけのもの。
---select@shape:図形の種類=3,背景=1,円=2,四角形=3,三角形=4,五角形=5,六角形=6,星型=7,ハート=8
+--select@shape:図形の種類=3,背景=1,円=2,四角形=3,三角形=4,五角形=5,六角形=6,星型=7,ハート=8,縦棒=9,横棒=10,ひし形=11,ひし形2=12
+
 --track@size:サイズ,0,4000,100,1
 --track@x:X,0,10000,100,0.001
 --track@y:Y,0,10000,100,0.001
@@ -36,6 +37,10 @@ local shapes_name = {
     [6] = "六角形",
     [7] = "星型",
     [8] = "ハート",
+    [9] = "四角形",  -- 縦棒
+    [10] = "四角形", -- 横棒
+    [11] = "四角形", -- ひし形
+    [12] = "四角形", -- ひし形2
 }
 
 local shape_size = 1000
@@ -46,21 +51,56 @@ obj.load("figure",shapes_name[shape],col,shape_size,shape_line,roll)
 -- オブジェクトの縦と横の位置を変数w,hに代入。obj.getpixel()は引数を指定しなければ、そのobjのwとhを返す。
 local w,h = obj.getpixel()
 
-if hollow then
+local use_tempbuffer = hollow or (shape == 11) or (shape == 12)
+
+if use_tempbuffer then
     obj.setoption("drawtarget", "tempbuffer", w, h) 
     obj.draw()
 
-    -- 「不透明な図形」を重ねる
-    -- 「不透明な部分」が「削る量」になる
-    obj.setoption("blend", "alpha_sub")
-    obj.load("figure", shapes_name[shape], 0xffffff, shape_size/2)
-    --obj.effect("反転","透明度反転",1) -- ここのコメントアウトを外せば透明箇所を反転
-    obj.effect("リサイズ","拡大率",hs,"X",hw,"Y",hh)
-    obj.draw() -- ここで「図形」の形で切り抜くことになる
+    if shape == 11 or shape == 12 then
+        obj.setoption("blend", "alpha_sub")
+        local cut_shape = (shape == 11) and "四角形" or "円"
+        local cut_size = (shape == 11) and (w / math.sqrt(2)) or w
+        local cut_rot = (shape == 11) and 45 or 0
+        
+        local corners = {
+            {-w/2, -h/2},
+            {w/2, -h/2},
+            {-w/2, h/2},
+            {w/2, h/2}
+        }
+        
+        for i = 1, 4 do
+            obj.load("figure", cut_shape, 0xffffff, cut_size, shape_line)
+            obj.draw(corners[i][1], corners[i][2], 0, 1, 1, 0, 0, cut_rot)
+        end
+    end
 
+    if hollow then
+        obj.setoption("blend", "alpha_sub")
+        if shape == 11 or shape == 12 then
+            obj.load("tempbuffer")
+            obj.effect("リサイズ", "拡大率", 50)
+            obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
+            obj.draw()
+        else
+            obj.load("figure", shapes_name[shape], 0xffffff, shape_size/2)
+            --obj.effect("反転","透明度反転",1) -- ここのコメントアウトを外せば透明箇所を反転
+            obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
+            obj.draw()
+        end
+    end
+
+    obj.setoption("blend", "none")
     obj.setoption("dst","frm")
 
     obj.load("tempbuffer")
+end
+
+if shape == 9 then
+    y = obj.screen_h * y / math.max(size, 0.001)
+elseif shape == 10 then
+    x = obj.screen_w * x / math.max(size, 0.001)
 end
 
 obj.effect("リサイズ","拡大率",size/10,"X",x,"Y",y)
