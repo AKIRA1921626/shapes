@@ -5,9 +5,11 @@
 --track@x:X,0,10000,100,0.001
 --track@y:Y,0,10000,100,0.001
 --check@hollow:中をくり抜く,false
+--select@hollow_shape:くりぬく図形=0,図形の種類とあわせる=0,背景=1,円=2,四角形=3,三角形=4,五角形=5,六角形=6,星型=7,ハート=8,縦棒=9,横棒=10,ひし形=11,ひし形2=12
 --track@hs:くりぬきサイズ,0,10000,180,0.001
 --track@hw:くりぬき横,0,10000,100,0.001
 --track@hh:くりぬき縦,0,10000,100,0.001
+--track@hz:くりぬき角度,-360,360,0
 --color@col:色,0xffffff
 --check@roll:角を丸くする,false
 
@@ -58,17 +60,46 @@ if use_tempbuffer then
     end
 
     if hollow then
+        local target_hollow_shape = shape
+        if hollow_shape ~= 0 then
+            target_hollow_shape = hollow_shape
+        end
+
         obj.setoption("blend", "alpha_sub")
-        if shape == 11 or shape == 12 then
+        if target_hollow_shape == shape and (shape == 11 or shape == 12) then
             obj.load("tempbuffer")
             obj.effect("リサイズ", "拡大率", 50)
             obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
-            obj.draw()
+            obj.draw(0, 0, 0, 1, 1, 0, 0, hz)
+        elseif target_hollow_shape == 11 then
+            obj.load("figure", "四角形", 0xffffff, shape_size/2 / math.sqrt(2))
+            obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
+            obj.draw(0, 0, 0, 1, 1, 0, 0, hz + 45)
+        elseif target_hollow_shape == 12 then
+            obj.load("figure", "四角形", 0xffffff, shape_size/2)
+            obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
+            obj.draw(0, 0, 0, 1, 1, 0, 0, hz)
+            
+            obj.setoption("blend", "none")
+            local S = shape_size / 4
+            local W = S * (hw/100) * (hs/100)
+            local H = S * (hh/100) * (hs/100)
+            local rad = math.rad(hz)
+            local cos_z, sin_z = math.cos(rad), math.sin(rad)
+            local corners = { {-W, -H}, {W, -H}, {-W, H}, {W, H} }
+            for i = 1, 4 do
+                local cx = corners[i][1] * cos_z - corners[i][2] * sin_z
+                local cy = corners[i][1] * sin_z + corners[i][2] * cos_z
+                obj.load("figure", "円", col, shape_size/2)
+                obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
+                obj.draw(cx, cy, 0, 1, 1, 0, 0, hz)
+            end
+            obj.setoption("blend", "alpha_sub")
         else
-            obj.load("figure", shapes_name[shape], 0xffffff, shape_size/2)
+            obj.load("figure", shapes_name[target_hollow_shape], 0xffffff, shape_size/2)
             --obj.effect("反転","透明度反転",1) -- ここのコメントアウトを外せば透明箇所を反転
             obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
-            obj.draw()
+            obj.draw(0, 0, 0, 1, 1, 0, 0, hz)
         end
     end
 

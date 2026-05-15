@@ -6,9 +6,11 @@
 --track@x:X,0,10000,100,0.001
 --track@y:Y,0,10000,100,0.001
 --check@hollow:中をくり抜く,false
+--select@hollow_shape:くりぬく図形=0,図形の種類とあわせる=0,背景=1,円=2,四角形=3,三角形=4,五角形=5,六角形=6,星型=7,ハート=8,縦棒=9,横棒=10,ひし形=11,ひし形2=12
 --track@hs:くりぬきサイズ,0,10000,180,0.001
 --track@hw:くりぬき横,0,10000,100,0.001
 --track@hh:くりぬき縦,0,10000,100,0.001
+--track@hz:くりぬき角度,-360,360,0
 --color@col:色,0xffffff
 --check@roll:角を丸くする,false
 
@@ -58,6 +60,7 @@ if use_tempbuffer then
     obj.draw()
 
     if shape == 11 or shape == 12 then
+        -- ここのブレンドオプションの指定によりshape11とshape12の形を作成している。「lua.txt」参照。
         obj.setoption("blend", "alpha_sub")
         local cut_shape = (shape == 11) and "四角形" or "円"
         local cut_size = (shape == 11) and (w / math.sqrt(2)) or w
@@ -77,20 +80,55 @@ if use_tempbuffer then
     end
 
     if hollow then
+        local target_hollow_shape = shape
+        if hollow_shape ~= 0 then
+            target_hollow_shape = hollow_shape
+        end
+
+        -- ここのブレンドオプションの指定により切り抜きを実現している。「lua.txt」参照。
         obj.setoption("blend", "alpha_sub")
-        if shape == 11 or shape == 12 then
+        if target_hollow_shape == shape and (shape == 11 or shape == 12) then
             obj.load("tempbuffer")
             obj.effect("リサイズ", "拡大率", 50)
             obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
-            obj.draw()
+            obj.draw(0, 0, 0, 1, 1, 0, 0, hz)
+        elseif target_hollow_shape == 11 then
+            obj.load("figure", "四角形", 0xffffff, shape_size/2 / math.sqrt(2))
+            obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
+            obj.draw(0, 0, 0, 1, 1, 0, 0, hz + 45)
+        -- 切り抜く対称の図形がshape12ではない場合、shape12の図形を用いた内部の切り抜きは、新たにshpae12と同等の形を再度作成してそれを切り抜きに用いるため、正常に機能しないようだ。
+        -- 切り抜く対称の図形がshape12である場合、新たに作成するのではなく、仮想バッファから読み込んでいるためそちらは問題がない。
+        -- if target_hollow_shape == shape and (shape == 11 or shape == 12) then の個所が該当の個所であり、こちらは問題がない。
+        -- 切り抜きに用いる図形がshape11の場合に関しては、"四角形"の角度を変えることでひし形にしているため、そちらも問題がないようだ。
+        elseif target_hollow_shape == 12 then
+            obj.load("figure", "四角形", 0xffffff, shape_size/2)
+            obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
+            obj.draw(0, 0, 0, 1, 1, 0, 0, hz)
+            
+            obj.setoption("blend", "none")
+            local S = shape_size / 4
+            local W = S * (hw/100) * (hs/100)
+            local H = S * (hh/100) * (hs/100)
+            local rad = math.rad(hz)
+            local cos_z, sin_z = math.cos(rad), math.sin(rad)
+            local corners = { {-W, -H}, {W, -H}, {-W, H}, {W, H} }
+            for i = 1, 4 do
+                local cx = corners[i][1] * cos_z - corners[i][2] * sin_z
+                local cy = corners[i][1] * sin_z + corners[i][2] * cos_z
+                obj.load("figure", "円", col, shape_size/2)
+                obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
+                obj.draw(cx, cy, 0, 1, 1, 0, 0, hz)
+            end
+            obj.setoption("blend", "alpha_sub")
+        -- ここまでが問題のある処理の個所。正常に機能するように修正するか、ここだけ削除するかは要検討。
         else
-            obj.load("figure", shapes_name[shape], 0xffffff, shape_size/2)
+            obj.load("figure", shapes_name[target_hollow_shape], 0xffffff, shape_size/2)
             --obj.effect("反転","透明度反転",1) -- ここのコメントアウトを外せば透明箇所を反転
             obj.effect("リサイズ", "拡大率", hs, "X", hw, "Y", hh)
-            obj.draw()
+            obj.draw(0, 0, 0, 1, 1, 0, 0, hz)
         end
     end
-
+    -- ここでブレンドオプションを通常モードに直しているが、後にdrawはないためなくてもいい（？）
     obj.setoption("blend", "none")
     obj.setoption("dst","frm")
 
